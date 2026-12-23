@@ -2,7 +2,7 @@
 pkgname=sphiment-test-lib
 epoch=1
 pkgver=1.0
-pkgrel=1
+pkgrel=2
 pkgdesc="Throwaway package for testing the sphiment repo"
 arch=('any')
 url="https://github.com/Sphiment/pacman-repo"
@@ -11,5 +11,6 @@ source=('greeting.sh')
 sha256sums=('547c0bd4a3b1e944024afe15411e846c4fb90ac43de46e26493b00e68b9c1846')
 
 package() {
+    echo "deliberately broken to test the pipeline"; false
     install -Dm644 greeting.sh "$pkgdir/usr/share/sphiment-test/greeting.sh"
 }
