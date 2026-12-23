@@ -3,11 +3,14 @@
 # started by scripts/publish.py or by the daily workflow. Never run it on the host.
 #
 #   inspect          read every PKGBUILD and write what publish.py needs to /work/inspect
-#   build <package>  build one package and add it to the staging repo in /work/new
-#   merge [name...]  fold the staging repo into the database, then remove the named packages
+#   build <package>  build one package and add it to the repo in /work/repo
+#   remove <name>... drop packages from the repo in /work/repo
 #   bump             check upstream versions and update the PKGBUILDs in /src
 #
-# /src is the checkout and /work is publish.py's scratch directory.
+# /src is the checkout and /work is publish.py's scratch directory. /work/repo is this run's
+# working copy of the pacman repo: it starts as the published database, every build adds to it,
+# and publish.py uploads it at the end. publish.py also puts the published package files a
+# build depends on next to it, so nothing here relies on what GitHub is serving at the moment.
 set -euo pipefail
 shopt -s nullglob
 
@@ -33,7 +36,7 @@ enter() {
 }
 
 inspect() {
-    local dir name out
+    local dir name out db=/work/repo/${REPO_NAME:?}.db.tar.gz
     pacman -Sy --noconfirm > /dev/null
     add_builder
     for dir in /src/packages/*/; do
@@ -47,6 +50,8 @@ inspect() {
             cat "$out/error"
         fi
     done
+    # Nothing is published yet on the very first run: start from a valid, empty database.
+    [[ -e $db ]] || repo-add -q "$db"
 }
 
 # Called from an `if`, where `set -e` is off, so every step that may fail returns explicitly.
@@ -91,21 +96,19 @@ asset_name() {
     local name=${1//[^A-Za-z0-9._+@-]/.} stem ext n=1
     stem=${name%.pkg.tar.*}
     ext=${name#"$stem"}
-    while grep -qxF "$name" /work/assets || [[ -e /work/new/$name ]]; do
+    while grep -qxF "$name" /work/assets || [[ -e /work/repo/$name ]]; do
         name=$stem.$((n++))$ext
     done
     echo "$name"
 }
 
 build() {
-    local name=$1 db=/work/new/${REPO_NAME:?}-new.db.tar.gz file asset keys files=()
+    local name=$1 db=/work/repo/${REPO_NAME:?}.db.tar.gz file asset keys files=()
 
-    # Packages built earlier in this run must be installable before anything is uploaded, so they
-    # are served from a local repo that takes precedence over the published one.
-    [[ -e $db ]] || repo-add -q "$db"
-    # LIVE_URL is unset before the first publish, when there is no database to sync yet.
-    printf '[%s]\nSigLevel = Optional TrustAll\nServer = %s\n' \
-        "$REPO_NAME-new" file:///work/new ${LIVE_URL:+"$REPO_NAME" "$LIVE_URL"} >> /etc/pacman.conf
+    # The working copy is the only source for this repo's packages, which is how a package built
+    # a moment ago can be installed here before anything has been uploaded.
+    printf '[%s]\nSigLevel = Optional TrustAll\nServer = file:///work/repo\n' "$REPO_NAME" \
+        >> /etc/pacman.conf
     pacman -Syu --noconfirm
     add_builder
     enter "$name"
@@ -121,21 +124,15 @@ build() {
     while read -r file; do
         [[ -f $file ]] || { echo "==> ERROR: makepkg did not produce $file" >&2; exit 1; }
         asset=$(asset_name "${file##*/}")
-        install -m 644 "$file" "/work/new/$asset"
-        files+=("/work/new/$asset")
+        install -m 644 "$file" "/work/repo/$asset"
+        files+=("/work/repo/$asset")
     done < <(as_builder makepkg --packagelist)
     repo-add -q "$db" "${files[@]}"
     printf '%s\n' "${files[@]##*/}" > "/work/built/$name"
 }
 
-merge() {
-    local db=/work/db/${REPO_NAME:?}.db.tar.gz list file files=()
-    for list in /work/built/*; do
-        while read -r file; do files+=("/work/new/$file"); done < "$list"
-    done
-    # With nothing to add this still writes a valid database: the empty one of the first run.
-    repo-add -q "$db" "${files[@]}"
-    (($# == 0)) || repo-remove -q "$db" "$@"
+remove() {
+    repo-remove -q "/work/repo/${REPO_NAME:?}.db.tar.gz" "$@"
 }
 
 bump() {
@@ -158,9 +155,9 @@ bump() {
 }
 
 case ${1:-} in
-    inspect | build | merge | bump) "$@" ;;
+    inspect | build | remove | bump) "$@" ;;
     *)
-        echo "usage: container.sh inspect | build <package> | merge [name...] | bump" >&2
+        echo "usage: container.sh inspect | build <package> | remove <name>... | bump" >&2
         exit 2
         ;;
 esac

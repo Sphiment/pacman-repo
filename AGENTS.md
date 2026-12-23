@@ -111,8 +111,11 @@ For each folder, from `makepkg --printsrcinfo`:
 - a name in the database that no folder produces: remove
 - failed or skipped: keep everything it has published, exit non-zero at the end
 
-Build order follows `depends`, `makedepends` and `checkdepends` between folders. Packages
-built earlier in a run are installable by later ones from a local staging repo.
+Build order follows `depends`, `makedepends` and `checkdepends` between folders. Each build
+installs this repo's packages from a local working copy of the repo (the published database
+plus what the run has built so far), never from the release URL: GitHub answers downloads by
+name from a cache that can be two minutes old. Use the API (`gh release download`) to check
+what is really published.
 
 ## Before you commit changes to scripts or workflows
 

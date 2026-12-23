@@ -43,7 +43,6 @@ class Release:
 
     def __init__(self, slug: str, *, create: bool) -> None:
         self.slug = slug
-        self.url = f"https://github.com/{slug}/releases/download/{ARCH}"
         self.assets: dict[str, str] = {}  # name -> id, complete uploads only
         self.partial: dict[str, str] = {}  # the same for uploads that were cut short
         self.id = ""
@@ -246,6 +245,17 @@ class Package:
         return ""
 
 
+def closure(name: str, graph: dict[str, set[str]]) -> set[str]:
+    """Every folder the named one depends on, directly or through other folders."""
+    seen: set[str] = set()
+    todo = [name]
+    while todo:
+        for dep in graph.get(todo.pop(), set()) - seen:
+            seen.add(dep)
+            todo.append(dep)
+    return seen
+
+
 def container(work: Path, *command: str, env: dict[str, str] | None = None) -> tuple[bool, str]:
     """Run a container.sh command in a fresh container; return success and the last error line."""
     cmd = [ENGINE, "run", "--rm", "--volume", f"{ROOT}:/src:ro", "--volume", f"{work}:/work"]
@@ -336,15 +346,20 @@ def main() -> int:
 
     work = Path(tempfile.mkdtemp(prefix="publish-", dir=os.environ.get("RUNNER_TEMP")))
     work.chmod(0o755)  # pacman downloads as an unprivileged user, also from file:// repos
-    for sub in ("db", "new", "built", "inspect", "upload"):
+    for sub in ("repo", "built", "inspect", "upload"):
         (work / sub).mkdir()
     (work / "assets").write_text(
         "".join(f"{name}\n" for name in [*release.assets, *release.partial])
     )
+    # work/repo is this run's working copy of the pacman repo. It starts as what is published;
+    # builds add to it and it is uploaded at the end. Everything is fetched through the API,
+    # because GitHub answers a download by name from a cache that can be minutes old.
+    repo = work / "repo"
     for kind in DATABASES:
         if f"{REPO_NAME}.{kind}" in release.assets:
-            release.download(f"{REPO_NAME}.{kind}", work / "db" / f"{REPO_NAME}.{kind}.tar.gz")
-    db = work / "db" / f"{REPO_NAME}.db.tar.gz"
+            release.download(f"{REPO_NAME}.{kind}", repo / f"{REPO_NAME}.{kind}.tar.gz")
+            (repo / f"{REPO_NAME}.{kind}").symlink_to(f"{REPO_NAME}.{kind}.tar.gz")
+    db = repo / f"{REPO_NAME}.db.tar.gz"
     published = read_db(db)
 
     ok, error = container(work, "inspect", env={"CHECK_VCS": "1"} if args.check_vcs else None)
@@ -406,7 +421,6 @@ def main() -> int:
     built: dict[str, str] = {}
     skipped: dict[str, str] = {}
     files: list[Path] = []
-    live_url = {"LIVE_URL": release.url} if f"{REPO_NAME}.db" in release.assets else {}
     for name in order:
         if name in failed:
             continue
@@ -418,10 +432,16 @@ def main() -> int:
         if blocked:
             skipped[name] = f"depends on {', '.join(blocked)}, which did not build"
             continue
-        ok, error = container(work, "build", name, env=live_url)
+        # The build installs its dependencies from the working copy, so the published files of
+        # the packages it depends on have to be there. What this run built already is.
+        for dep in published.values():
+            wanted = dep.base in closure(name, graph) and dep.base not in built
+            if wanted and not (repo / dep.filename).exists():
+                release.download(dep.filename, repo / dep.filename)
+        ok, error = container(work, "build", name)
         if ok:
             built[name] = reason
-            files += [work / "new" / asset for asset in (work / "built" / name).read_text().split()]
+            files += [repo / asset for asset in (work / "built" / name).read_text().split()]
         else:
             failed[name] = error or "the build failed"
 
@@ -434,8 +454,8 @@ def main() -> int:
 
     incomplete = any(f"{REPO_NAME}.{kind}" not in release.assets for kind in DATABASES)
     changed = bool(built or removed or incomplete)
-    if changed:
-        ok, error = container(work, "merge", *removed)
+    if removed:
+        ok, error = container(work, "remove", *removed)
         if not ok:
             sys.exit(f"::error::could not update the database: {error}")
     final = read_db(db)
@@ -450,7 +470,7 @@ def main() -> int:
                 sys.exit(f"::error::the database would point at missing files: {', '.join(absent)}")
             for kind in DATABASES:
                 new = work / "upload" / f"{REPO_NAME}.{kind}.new"
-                shutil.copy(work / "db" / f"{REPO_NAME}.{kind}.tar.gz", new)
+                shutil.copy(repo / f"{REPO_NAME}.{kind}.tar.gz", new)
                 release.upload(new)
             release.settle()
         # Last, delete what the database no longer refers to: superseded and removed packages,
@@ -473,7 +493,7 @@ def main() -> int:
     for name, reason in {**failed, **skipped}.items():
         print(f"::error title={name}::{reason}")
     if args.dry_run:
-        print(f"The packages that were built are in {work / 'new'}")
+        print(f"The packages that were built are in {repo}")
     else:
         shutil.rmtree(work, ignore_errors=True)
     return 1 if stuck else 0

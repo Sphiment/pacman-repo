@@ -29,7 +29,9 @@ pacman -Sl sphiment          # list what the repo holds
   `epoch` and nothing is rebuilt.
 - **`pacman -Sy` can fail for a few seconds while a publish swaps the database. Just retry.**
   GitHub cannot replace a release file in place, so the old database is deleted a moment before
-  the new one takes its name.
+  the new one takes its name. GitHub also caches downloads for about two minutes, so right after
+  a publish you can still be handed the previous database, or a 404 for a package file that was
+  just replaced. Sync again a little later.
 - **Updates are unattended and unsigned.** A new upstream release is picked up, built and
   published without anyone looking at it, and `pacman -Syu` installs it. Nothing is signed, so
   pacman only checks that a download matches the database, not who made it.
@@ -52,7 +54,8 @@ every package whose folder is gone. So a failed build is retried by the next run
 started it, and running it twice in a row does nothing the second time.
 
 Each package is built on its own, in dependency order, in a clean `archlinux:base-devel`
-container as a non-root user. Uploads go in this order: new package files, then the database,
+container as a non-root user. A package built earlier in a run can be installed by a later one
+before anything is uploaded. Uploads go in this order: new package files, then the database,
 then deletion of superseded files, so the database never points at a file that is not there.
 
 ## Add a package
