@@ -88,7 +88,7 @@ inspect_one() {
 # would, and give a rebuild of an already published version a name that is still free. The
 # database records whichever name is picked, so it never points at a file that is not there.
 asset_name() {
-    local name=${1//[^A-Za-z0-9._+-]/.} stem ext n=1
+    local name=${1//[^A-Za-z0-9._+@-]/.} stem ext n=1
     stem=${name%.pkg.tar.*}
     ext=${name#"$stem"}
     while grep -qxF "$name" /work/assets || [[ -e /work/new/$name ]]; do

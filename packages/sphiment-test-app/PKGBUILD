@@ -1,0 +1,23 @@
+# Throwaway package for testing the pipeline. Safe to delete.
+pkgname=sphiment-test-app
+pkgver=0.6.0
+pkgrel=1
+pkgdesc="Throwaway package for testing the sphiment repo (pfetch under another name)"
+arch=('any')
+url="https://github.com/dylanaraps/pfetch"
+license=('MIT')
+depends=('sphiment-test-lib')
+source=("pfetch-$pkgver.tar.gz::$url/archive/refs/tags/$pkgver.tar.gz")
+sha256sums=('d1f611e61c1f8ae55bd14f8f6054d06fcb9a2d973095367c1626842db66b3182')
+
+build() {
+    # Fails unless the dependency built earlier in the same run is installed.
+    source /usr/share/sphiment-test/greeting.sh
+    echo "$greeting"
+}
+
+package() {
+    cd "pfetch-$pkgver"
+    install -Dm755 pfetch "$pkgdir/usr/bin/sphiment-test-app"
+    install -Dm644 LICENSE.md "$pkgdir/usr/share/licenses/$pkgname/LICENSE.md"
+}
