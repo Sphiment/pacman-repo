@@ -463,7 +463,12 @@ def main() -> int:
     rows += [(name, "removed", "no folder provides it any more") for name in removed]
     rows += [(name, "**failed**", reason) for name, reason in failed.items()]
     rows += [(name, "**skipped**", reason) for name, reason in skipped.items()]
-    title = "Dry run: nothing was uploaded" if args.dry_run else f"Published {REPO_NAME}"
+    if args.dry_run:
+        title = "Dry run: nothing was uploaded"
+    elif changed:
+        title = f"Published {REPO_NAME}"
+    else:
+        title = f"Nothing to publish: {REPO_NAME} already matches main"
     summarize(title, rows, len(packages) - len(built) - len(stuck), notes)
     for name, reason in {**failed, **skipped}.items():
         print(f"::error title={name}::{reason}")
