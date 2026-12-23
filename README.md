@@ -206,6 +206,9 @@ gh workflow run publish.yml -R Sphiment/pacman-repo -f force=true -f package=<na
 The rebuild has the same version, so machines that already have the package keep what they
 have. To push a rebuild out to them, bump `pkgrel` instead.
 
+Only one publish runs at a time and GitHub keeps a single run waiting, so a forced run that is
+still waiting when a newer run is queued gets cancelled. Start it again if that happens.
+
 ## Remove a package
 
 Delete `packages/<name>/` and its section in `nvchecker.toml`, then push. The package leaves

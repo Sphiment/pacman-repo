@@ -19,8 +19,3 @@
 #   prefix = "v"
 #
 # VCS (-git) packages get no section: their pkgver() is run against upstream instead.
-
-[sphiment-test-app]
-source = "github"
-github = "dylanaraps/pfetch"
-use_latest_release = true
