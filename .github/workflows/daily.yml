@@ -1,0 +1,74 @@
+name: Daily update
+
+# Checks upstream for new versions, commits the bumps to main and then publishes, all in one
+# run: a commit pushed with GITHUB_TOKEN does not start other workflows.
+
+on:
+  schedule:
+    - cron: "17 4 * * *"
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  bump:
+    name: Bump packages that have a new upstream version
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write # push the bump commits
+    concurrency:
+      group: bump
+      cancel-in-progress: false
+    steps:
+      - name: Check out main
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: main
+          persist-credentials: false
+
+      - name: Bump PKGBUILDs
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          # A version check that fails must not hold back the bumps that worked.
+          status=0
+          docker run --rm --env GITHUB_TOKEN --volume "$PWD:/src" archlinux:base-devel \
+            bash /src/scripts/container.sh bump > "$RUNNER_TEMP/bumps" || status=$?
+
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          while read -r message; do
+            read -r _ package _ <<< "$message"
+            git add -- "packages/$package"
+            git commit --quiet --message "$message"
+            echo "$message" | tee -a "$GITHUB_STEP_SUMMARY"
+          done < <(grep '^Bump ' "$RUNNER_TEMP/bumps")
+
+          gh auth setup-git
+          git push origin HEAD:main ||
+            { git pull --rebase origin main && git push origin HEAD:main; }
+          exit "$status"
+
+      - name: Warn before GitHub disables this schedule
+        if: ${{ !cancelled() }}
+        run: |
+          # GitHub disables scheduled workflows in a public repo after 60 days without activity.
+          # Fail a few days early, so that there is an email instead of a silent stop.
+          idle=$(( ($(date +%s) - $(git log -1 --format=%ct)) / 86400 ))
+          echo "Days since the last commit: $idle"
+          if (( idle >= 50 )); then
+            echo "::error::No commit for $idle days. GitHub disables this schedule after 60 days without activity. Push any commit to keep it, or re-enable it later with: gh workflow enable daily.yml"
+            exit 1
+          fi
+
+  publish:
+    name: Publish
+    needs: bump
+    # Publish what can be published even if a version check failed. The run still ends red.
+    if: ${{ !cancelled() }}
+    permissions:
+      contents: write # upload and delete release assets
+    # './' rather than the newer '$/', which actionlint does not understand yet.
+    uses: ./.github/workflows/publish.yml # zizmor: ignore[self-repository]
+    with:
+      check-vcs: true

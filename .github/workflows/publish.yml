@@ -1,0 +1,66 @@
+name: Publish
+
+# Makes the x86_64 release match main. This is the only job that builds or uploads anything,
+# and it works by comparing state (see scripts/publish.py), so it does the same thing whether a
+# push, the daily update or a person started it.
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      force:
+        description: Rebuild at the current version, although it is already published
+        type: boolean
+        default: false
+      package:
+        description: With force, the one package to rebuild. Leave empty to rebuild all of them.
+        type: string
+        required: false
+  workflow_call:
+    inputs:
+      force:
+        type: boolean
+        default: false
+      package:
+        type: string
+        required: false
+      check-vcs:
+        description: Also rebuild VCS (-git) packages whose upstream has moved
+        type: boolean
+        default: false
+
+permissions: {}
+
+jobs:
+  publish:
+    name: Make the release match main
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write # upload and delete release assets
+    # One publish at a time, whichever workflow started it. GitHub keeps a single waiting run
+    # and drops older ones, which loses nothing: the one that runs compares the same state.
+    concurrency:
+      group: publish
+      cancel-in-progress: false
+    steps:
+      - name: Check out main
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # The tip of main, not the commit that started the run: the daily update has just
+          # pushed its bumps, and a run that waited its turn should not publish a stale tree.
+          ref: main
+          persist-credentials: false
+
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+          FORCE: ${{ inputs.force }}
+          PACKAGE: ${{ inputs.package }}
+          CHECK_VCS: ${{ inputs.check-vcs }}
+        run: |
+          args=()
+          if [[ $FORCE == true ]]; then args+=(--force); fi
+          if [[ -n $PACKAGE ]]; then args+=(--package "$PACKAGE"); fi
+          if [[ $CHECK_VCS == true ]]; then args+=(--check-vcs); fi
+          scripts/publish.py "${args[@]}"

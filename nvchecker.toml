@@ -1,0 +1,21 @@
+# Where new versions come from: one section per package, named after its folder in packages/.
+# The daily workflow reads this, bumps pkgver in the matching PKGBUILD and publishes the result.
+# Every source and option: https://nvchecker.readthedocs.io/en/latest/usage.html
+#
+# A GitHub project that publishes releases tagged "v1.2.3":
+#
+#   [my-package]
+#   source = "github"
+#   github = "owner/repo"
+#   use_latest_release = true
+#   prefix = "v"
+#
+# A GitHub project that only pushes tags:
+#
+#   [my-package]
+#   source = "github"
+#   github = "owner/repo"
+#   use_max_tag = true
+#   prefix = "v"
+#
+# VCS (-git) packages get no section: their pkgver() is run against upstream instead.
