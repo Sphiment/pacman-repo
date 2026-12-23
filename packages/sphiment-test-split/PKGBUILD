@@ -1,0 +1,18 @@
+# Throwaway split package for testing the pipeline. Safe to delete.
+pkgbase=sphiment-test-split
+pkgname=('sphiment-test-split-one' 'sphiment-test-split-two')
+pkgver=1.0+r2
+pkgrel=1
+pkgdesc="Throwaway split package for testing the sphiment repo"
+arch=('any')
+url="https://github.com/Sphiment/pacman-repo"
+license=('0BSD')
+
+package_sphiment-test-split-one() {
+    depends=('sphiment-test-split-two')
+    install -d "$pkgdir/usr/share/sphiment-test/split-one"
+}
+
+package_sphiment-test-split-two() {
+    install -d "$pkgdir/usr/share/sphiment-test/split-two"
+}

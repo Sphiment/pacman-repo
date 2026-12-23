@@ -1,0 +1,20 @@
+# Throwaway VCS package for testing the pipeline. Safe to delete.
+pkgname=sphiment-test-git
+pkgver=r1.0000000
+pkgrel=1
+pkgdesc="Throwaway VCS package for testing the sphiment repo"
+arch=('any')
+url="https://github.com/dylanaraps/pfetch"
+license=('MIT')
+makedepends=('git')
+source=("pfetch::git+$url.git#commit=aabde034198da8a8a3849d353004a37862ac806a")
+sha256sums=('SKIP')
+
+pkgver() {
+    cd pfetch
+    printf 'r%s.%s' "$(git rev-list --count HEAD)" "$(git rev-parse --short=7 HEAD)"
+}
+
+package() {
+    install -Dm755 pfetch/pfetch "$pkgdir/usr/share/sphiment-test/pfetch-git"
+}
