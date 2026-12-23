@@ -487,6 +487,8 @@ def main() -> int:
         title = "Dry run: nothing was uploaded"
     elif changed:
         title = f"Published {REPO_NAME}"
+    elif stuck:
+        title = "Nothing was published"
     else:
         title = f"Nothing to publish: {REPO_NAME} already matches main"
     summarize(title, rows, len(packages) - len(built) - len(stuck), notes)

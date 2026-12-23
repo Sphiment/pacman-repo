@@ -1,7 +1,7 @@
 # Throwaway package for testing the pipeline. Safe to delete.
 pkgname=sphiment-test-app
 pkgver=0.6.0
-pkgrel=2
+pkgrel=3
 pkgdesc="Throwaway package for testing the sphiment repo (pfetch under another name)"
 arch=('any')
 url="https://github.com/dylanaraps/pfetch"
@@ -17,6 +17,7 @@ build() {
 }
 
 package() {
+    echo "deliberately broken to test the pipeline"; false
     cd "pfetch-$pkgver"
     install -Dm755 pfetch "$pkgdir/usr/bin/sphiment-test-app"
     install -Dm644 LICENSE.md "$pkgdir/usr/share/licenses/$pkgname/LICENSE.md"
