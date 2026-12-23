@@ -7,7 +7,7 @@ arch=('any')
 url="https://github.com/dylanaraps/pfetch"
 license=('MIT')
 makedepends=('git')
-source=("pfetch::git+$url.git#commit=aabde034198da8a8a3849d353004a37862ac806a")
+source=("pfetch::git+$url.git")
 sha256sums=('SKIP')
 
 pkgver() {
