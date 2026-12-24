@@ -1,0 +1,35 @@
+pkgname=moonlight-web-stream-bin
+pkgver=3.1.1
+pkgrel=1
+pkgdesc="Web server that streams a Sunshine host to a browser (unofficial Moonlight client)"
+arch=('x86_64')
+url="https://github.com/MrCreativ3001/moonlight-web-stream"
+license=('GPL-3.0-or-later')
+depends=('glibc' 'libgcc')
+optdepends=('sunshine: the stream host, when it runs on this machine')
+provides=('moonlight-web-stream')
+conflicts=('moonlight-web-stream')
+install=moonlight-web-stream.install
+source=(
+    "moonlight-web-stream-$pkgver.tar.gz::$url/releases/download/v$pkgver/moonlight-web-x86_64-unknown-linux-gnu.tar.gz"
+    'moonlight-web-stream.service'
+    'moonlight-web-stream.sh'
+)
+sha256sums=('06c9a914ff2a0e5ad4dd53c590d388d7113b8c4901e62e7078e43e8741746335'
+            'e96f3b9c2b0beae53b12639c2e67d015747b0710cf4040a50351adc3f62d6930'
+            'a0acbf14a92f713b983c7c8aed15bba4f2bd4c57c3534faf47f73d939de264b0')
+
+package() {
+    local app="$pkgdir/usr/lib/moonlight-web-stream"
+
+    # web-server looks for static/ and server/ in its working directory, so upstream's layout
+    # stays together in one directory. server/ (config and data) points into /var/lib.
+    install -Dm755 package/web-server "$app/web-server"
+    cp -r package/static "$app/static"
+    chmod -R u=rwX,go=rX "$app/static"
+    ln -s /var/lib/moonlight-web-stream "$app/server"
+
+    install -Dm755 moonlight-web-stream.sh "$pkgdir/usr/bin/moonlight-web-stream"
+    install -Dm644 moonlight-web-stream.service \
+        "$pkgdir/usr/lib/systemd/system/moonlight-web-stream.service"
+}

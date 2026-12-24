@@ -1,0 +1,9 @@
+post_install() {
+    printf '==> Start it with: systemctl enable --now moonlight-web-stream.service\n'
+    printf '==> Then open http://localhost:8080 and log in straight away: the first user to log in becomes the admin, and it listens on every network interface.\n'
+    printf '==> Config and data live in /var/lib/moonlight-web-stream (config.json is optional; "sudo moonlight-web-stream config generate" writes one once the service has run).\n'
+}
+
+post_upgrade() {
+    printf '==> Restart the service to run the new version: systemctl restart moonlight-web-stream.service\n'
+}

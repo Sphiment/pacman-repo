@@ -25,3 +25,9 @@ source = "github"
 github = "LewisOrton/tailremote"
 use_latest_release = true
 prefix = "v"
+
+[moonlight-web-stream-bin]
+source = "github"
+github = "MrCreativ3001/moonlight-web-stream"
+use_latest_release = true
+prefix = "v"

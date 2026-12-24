@@ -1,0 +1,27 @@
+[Unit]
+Description=Moonlight Web Stream (stream Sunshine to a browser)
+Documentation=https://github.com/MrCreativ3001/moonlight-web-stream
+After=network.target
+
+[Service]
+# web-server looks for static/ and server/ in its working directory. server/ is a symlink to
+# the state directory, which holds config.json, data.json and any certificates.
+WorkingDirectory=/usr/lib/moonlight-web-stream
+ExecStart=/usr/lib/moonlight-web-stream/web-server
+Restart=on-failure
+RestartSec=3
+
+# Runs as a throwaway unprivileged user that can write to nothing but its state directory.
+DynamicUser=yes
+StateDirectory=moonlight-web-stream
+StateDirectoryMode=0700
+ProtectHome=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+LockPersonality=yes
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX AF_NETLINK
+
+[Install]
+WantedBy=multi-user.target
