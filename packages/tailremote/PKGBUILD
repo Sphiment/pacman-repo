@@ -1,0 +1,78 @@
+# Adapted from upstream's linux/packaging/arch/PKGBUILD, which builds from a local checkout.
+# This one builds the release tarball instead, and takes esbuild from the official repos.
+
+pkgname=tailremote
+pkgver=2.4.0
+pkgrel=1
+pkgdesc="Pure-C11 remote desktop host for Hyprland, Omarchy & Wayland over Tailscale"
+arch=('x86_64')
+url="https://github.com/LewisOrton/tailremote"
+license=('AGPL-3.0-only' 'BSD-3-Clause')
+depends=(
+    'cairo'
+    'curl'
+    'glibc'
+    'libei'
+    'libpipewire'
+    'libxkbcommon'
+    'openssl'
+    'pango'
+    'systemd-libs'
+    'wayland'
+    'wl-clipboard'
+)
+makedepends=('cmake' 'esbuild' 'ninja' 'nodejs' 'python' 'wayland-protocols')
+checkdepends=('x264')
+optdepends=(
+    'hyprland: Wayland desktop capture and input integration'
+    'libnotify: desktop notifications via notify-send'
+    'libva: VA-API hardware video encoding'
+    'mesa: zero-copy DMA-BUF capture'
+    'nvidia-utils: NVENC hardware video encoding'
+    'openh264: software H.264 encoder fallback'
+    'tailscale: Tailnet HTTPS access'
+    'waybar: Omarchy status bar module'
+    'x264: software H.264 encoder fallback'
+)
+install=tailremote.install
+source=("$pkgname-$pkgver.tar.gz::$url/archive/refs/tags/v$pkgver.tar.gz")
+sha256sums=('cb18e41458ad84ba39604c1ddb3c3c9b2c5162d65881bff6dd85a6d45dd10f4e')
+
+build() {
+    # Upstream drops these two before building; its CMake sets the opposite flags itself.
+    CFLAGS="${CFLAGS//-fexceptions/}"
+    CFLAGS="${CFLAGS//-fno-omit-frame-pointer/}"
+    export CFLAGS
+    # Release, not None: upstream's CMake hangs its own optimisation flags on that config.
+    cmake -S "$pkgname-$pkgver/linux" -B build -G Ninja \
+        -DCMAKE_BUILD_TYPE=Release \
+        -DTAILREMOTE_VERSION="$pkgver"
+    cmake --build build
+}
+
+check() {
+    ctest --test-dir build --output-on-failure
+}
+
+package() {
+    cd "$pkgname-$pkgver"
+    install -Dm755 "$srcdir/build/tailremote" "$pkgdir/usr/bin/tailremote"
+    install -Dm644 linux/packaging/tailremote-host.service \
+        "$pkgdir/usr/lib/systemd/user/tailremote-host.service"
+    install -Dm755 linux/packaging/waybar-tailremote.sh \
+        "$pkgdir/usr/share/tailremote/waybar-tailremote.sh"
+    install -Dm644 linux/packaging/tailremote.desktop \
+        "$pkgdir/usr/share/applications/tailremote.desktop"
+
+    # The web viewer the host serves, bundled and minified in place as upstream ships it.
+    install -d "$pkgdir/usr/share/tailremote/web"
+    cp -a web/. "$pkgdir/usr/share/tailremote/web/"
+    python scripts/minify-web.py "$pkgdir/usr/share/tailremote/web"
+
+    install -d "$pkgdir/usr/share/icons/hicolor/scalable/apps"
+    ln -s /usr/share/tailremote/web/icon.svg \
+        "$pkgdir/usr/share/icons/hicolor/scalable/apps/tailremote.svg"
+
+    # THIRD_PARTY_LICENSES.md carries the BSD notice for the Opus-derived code in the binary.
+    install -Dm644 -t "$pkgdir/usr/share/licenses/$pkgname" LICENSE THIRD_PARTY_LICENSES.md
+}

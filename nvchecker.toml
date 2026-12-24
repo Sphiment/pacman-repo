@@ -19,3 +19,9 @@
 #   prefix = "v"
 #
 # VCS (-git) packages get no section: their pkgver() is run against upstream instead.
+
+[tailremote]
+source = "github"
+github = "LewisOrton/tailremote"
+use_latest_release = true
+prefix = "v"
