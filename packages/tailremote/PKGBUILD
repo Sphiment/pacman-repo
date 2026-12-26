@@ -2,7 +2,7 @@
 # This one builds the release tarball instead, and takes esbuild from the official repos.
 
 pkgname=tailremote
-pkgver=2.4.0
+pkgver=2.5.0
 pkgrel=1
 pkgdesc="Pure-C11 remote desktop host for Hyprland, Omarchy & Wayland over Tailscale"
 arch=('x86_64')
@@ -36,7 +36,7 @@ optdepends=(
 )
 install=tailremote.install
 source=("$pkgname-$pkgver.tar.gz::$url/archive/refs/tags/v$pkgver.tar.gz")
-sha256sums=('cb18e41458ad84ba39604c1ddb3c3c9b2c5162d65881bff6dd85a6d45dd10f4e')
+sha256sums=('c457baba64aa9403ab1ac17dccf281a9562539fa0b4232667db3be91b417b023')
 
 build() {
     # Upstream drops these two before building; its CMake sets the opposite flags itself.
