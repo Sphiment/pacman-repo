@@ -21,7 +21,8 @@ depends=(
     'wayland'
     'wl-clipboard'
 )
-makedepends=('cmake' 'esbuild' 'ninja' 'nodejs' 'python' 'wayland-protocols')
+# npm: upstream's web minifier runs a pinned terser through npx, and Arch does not package terser.
+makedepends=('cmake' 'esbuild' 'libdrm' 'ninja' 'nodejs' 'npm' 'python' 'wayland-protocols')
 checkdepends=('x264')
 optdepends=(
     'hyprland: Wayland desktop capture and input integration'
